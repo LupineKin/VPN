@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+bin/xray/
+config/settings.json
+config/state.json
+config/xray_config.json
+config/*.tmp
+logs/

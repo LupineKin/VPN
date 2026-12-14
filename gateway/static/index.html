@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Домашний VPN-шлюз</title>
+  <style>
+    :root {
+      --bg: #0f1420;
+      --card: #181f2e;
+      --card2: #20293b;
+      --border: #2c3850;
+      --text: #e8edf5;
+      --muted: #8b98ad;
+      --accent: #4f8cff;
+      --green: #2ecc71;
+      --red: #ff5c5c;
+      --yellow: #f5b942;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    h1 { font-size: 22px; margin: 0; }
+    .badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--card2); border: 1px solid var(--border); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.off { background: var(--red); }
+    .dot.busy { background: var(--yellow); animation: pulse 1s infinite alternate; }
+    @keyframes pulse { from { opacity: .4; } to { opacity: 1; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+    .kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); font-size: 14px; }
+    .kv:last-child { border-bottom: none; }
+    .kv span:first-child { color: var(--muted); }
+    .kv span:last-child { text-align: right; word-break: break-all; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 600; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    select, button { font: inherit; }
+    select { width: 100%; padding: 10px; border-radius: 8px; background: var(--card2); color: var(--text); border: 1px solid var(--border); margin-bottom: 10px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 600; transition: .15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.small { padding: 5px 10px; font-size: 12px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; }
+    .server { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; border: 1px solid transparent; background: var(--card2); margin-bottom: 7px; }
+    .server.active { border-color: var(--green); background: rgba(46,204,113,.08); }
+    .server.selected { border-color: var(--accent); }
+    .srv-info { flex: 1; min-width: 0; }
+    .srv-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .srv-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ping { font-size: 13px; font-weight: 700; color: var(--green); white-space: nowrap; }
+    .ping.slow { color: var(--yellow); }
+    .tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--border); color: var(--muted); margin-left: 4px; }
+    .qr-box { text-align: center; background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
+    .qr-box img { width: 200px; height: 200px; display: block; }
+    .code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--bg); padding: 8px 10px; border-radius: 6px; word-break: break-all; margin: 6px 0; border: 1px solid var(--border); }
+    .muted { color: var(--muted); font-size: 13px; }
+    ol { padding-left: 20px; margin: 8px 0; font-size: 13px; color: var(--muted); }
+    ol li { margin-bottom: 4px; }
+    #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--card2); border: 1px solid var(--accent); padding: 10px 18px; border-radius: 8px; font-size: 14px; transition: .25s; z-index: 10; max-width: 90%; text-align: center; }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    .error-box { background: rgba(255,92,92,.1); border: 1px solid var(--red); color: #ffb3b3; padding: 10px; border-radius: 8px; font-size: 12px; margin-top: 10px; white-space: pre-wrap; }
+    .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🔑 Домашний VPN-шлюз</h1>
+      <div class="badge"><span id="statusDot" class="dot"></span><span id="statusText">Загрузка...</span></div>
+    </header>
+
+    <div class="card">
+      <h2>Текущее подключение</h2>
+      <div class="kv"><span>Сервер</span><span id="activeServer">—</span></div>
+      <div class="kv"><span>Задержка (из вашей сети)</span><span id="activePing">—</span></div>
+      <div class="kv"><span>Внешний IP шлюза</span><span id="exitIp">—</span></div>
+      <div class="kv"><span>Ваш обычный IP</span><span id="realIp">—</span></div>
+      <div class="kv"><span>Ключей найдено / живых TCP / рабочих</span><span id="stats">—</span></div>
+      <div class="kv"><span>Последняя проверка</span><span id="lastCheck">—</span></div>
+      <div class="kv"><span>Следующая автопроверка</span><span id="nextCheck">—</span></div>
+      <div id="errorBox" class="error-box" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <h2>Режим и страна</h2>
+      <div class="tabs">
+        <button id="tabVpn" class="tab" onclick="setMode('vpn')">Обычный VPN</button>
+        <button id="tabWhite" class="tab" onclick="setMode('white')">Белые списки</button>
+      </div>
+      <select id="countrySelect" onchange="setCountry(this.value)"></select>
+      <div id="otherWrap" style="display:none">
+        <select id="otherSelect" onchange="setOtherCountry(this.value)"><option value="">Выберите страну...</option></select>
+      </div>
+      <div class="switch-row" id="ruDirectRow">
+        <span>Российские сайты (.ru, банки, Госуслуги) — напрямую</span>
+        <input type="checkbox" id="ruDirect" onchange="toggleRuDirect(this.checked)" style="width:18px;height:18px" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="refreshBtn" onclick="refreshNow()">🔄 Проверить ключи сейчас</button>
+        <span class="muted" id="sourceInfo"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Серверы</h2>
+      <div id="serverList"><p class="muted">Загрузка...</p></div>
+    </div>
+
+    <div class="card">
+      <h2>📱 Подключение смартфона</h2>
+      <div class="tabs">
+        <button id="tabApp" class="tab active" onclick="showConnTab('app')">Через VPN-приложение</button>
+        <button id="tabProxy" class="tab" onclick="showConnTab('proxy')">Без приложения (Wi-Fi прокси)</button>
+      </div>
+
+      <div id="connApp">
+        <p class="muted">Полный VPN-туннель для всех приложений на телефоне (Android и iPhone). Отсканируйте QR-код в приложении <b>v2rayNG</b>, <b>v2rayTUN</b>, <b>Hiddify</b>, <b>Streisand</b> или <b>Karing</b>:</p>
+        <div style="text-align:center; margin: 12px 0;">
+          <div class="qr-box"><img id="ssQr" alt="QR Shadowsocks" /></div>
+        </div>
+        <div class="code" id="ssUrl">—</div>
+        <div class="row">
+          <button class="btn small" onclick="copyText(document.getElementById('ssUrl').textContent)">Копировать ссылку</button>
+          <button class="btn small" onclick="copyText(document.getElementById('panelUrl').textContent)">Ссылка на панель для телефона</button>
+        </div>
+        <div class="code" id="panelUrl" style="display:none">—</div>
+        <ol>
+          <li>Убедитесь, что смартфон подключён к <b>этой же Wi-Fi сети</b>.</li>
+          <li>Откройте VPN-приложение → «Добавить профиль» → «Сканировать QR-код» (или «Импорт из буфера»).</li>
+          <li>Включите VPN в приложении. Управлять серверами можно прямо с телефона в этой панели.</li>
+        </ol>
+      </div>
+
+      <div id="connProxy" style="display:none">
+        <p class="muted">Работает без установки приложений (браузер и большинство программ). На телефоне: <b>Настройки → Wi-Fi → ваша сеть → Прокси → Вручную</b>:</p>
+        <div class="kv"><span>Сервер / Хост</span><span id="proxyHost">—</span></div>
+        <div class="kv"><span>Порт (HTTP)</span><span id="proxyPortHttp">—</span></div>
+        <div class="kv"><span>Порт (SOCKS5)</span><span id="proxyPortSocks">—</span></div>
+        <div class="kv"><span>Логин</span><span id="proxyUser">—</span></div>
+        <div class="kv"><span>Пароль</span><span id="proxyPass">—</span></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn small" onclick="copyProxy()">Копировать host:port:user:pass</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="switch-row">
+        <span>Запускать шлюз автоматически при входе в Windows</span>
+        <input type="checkbox" id="autostart" onchange="toggleAutostart(this.checked)" style="width:18px;height:18px" />
+      </div>
+      <div class="muted" style="margin-top:6px">Для остановки вручную запустите <code>stop_gateway.bat</code> в папке проекта.</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let state = null;
+    let busy = false;
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Скопировано в буфер обмена');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+        toast('Скопировано');
+      }
+    }
+
+    function copyProxy() {
+      if (!state) return;
+      const s = state.settings;
+      copyText(`${s.lan_ip}:${s.ports.http}:${s.proxy_user}:${s.proxy_pass}`);
+    }
+
+    function transportOf(srv) {
+      try {
+        const u = new URL(srv.key);
+        const t = u.searchParams.get('type') || 'tcp';
+        const sec = u.searchParams.get('security') || '';
+        return (sec === 'reality' ? 'Reality' : sec === 'tls' ? 'TLS' : '') + ' ' + t;
+      } catch (e) { return ''; }
+    }
+
+    async function loadStatus() {
+      try {
+        const r = await fetch('/api/status');
+        state = await r.json();
+        render();
+      } catch (e) {
+        document.getElementById('statusDot').className = 'dot off';
+        document.getElementById('statusText').textContent = 'Нет связи с контроллером';
+      }
+    }
+
+    function render() {
+      const s = state.settings;
+      const st = state.state || {};
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      if (state.checking) {
+        dot.className = 'dot busy';
+        txt.textContent = 'Проверка ключей...';
+      } else if (state.running) {
+        dot.className = 'dot on';
+        txt.textContent = 'Шлюз работает';
+      } else {
+        dot.className = 'dot off';
+        txt.textContent = 'Шлюз остановлен';
+      }
+
+      const srv = state.active_server;
+      document.getElementById('activeServer').textContent = srv
+        ? `${srv.flag || '🌍'} ${srv.country || ''} · ${srv.host}:${srv.port}`
+        : '—';
+      document.getElementById('activePing').textContent = srv && srv.latency_ms ? `${srv.latency_ms} мс` : '—';
+      document.getElementById('exitIp').textContent = state.exit_ip || (state.checking ? 'проверка...' : 'нет соединения');
+      document.getElementById('realIp').textContent = state.real_ip || '—';
+      document.getElementById('stats').textContent = `${st.total_fetched ?? 0} / ${st.total_tcp_alive ?? 0} / ${st.total_working ?? 0}`;
+      document.getElementById('lastCheck').textContent = st.updated_at
+        ? new Date(st.updated_at).toLocaleString('ru-RU') + ` (${st.duration_sec} с)`
+        : 'ещё не выполнялась';
+      const mins = Math.floor(state.next_check_in_sec / 60);
+      const secs = state.next_check_in_sec % 60;
+      document.getElementById('nextCheck').textContent = state.checking ? 'сейчас' : `через ${mins} мин ${secs} с`;
+      document.getElementById('sourceInfo').textContent = st.source ? `Источник: ${st.source}` : '';
+
+      const err = document.getElementById('errorBox');
+      if (state.last_error) { err.style.display = 'block'; err.textContent = state.last_error; }
+      else { err.style.display = 'none'; }
+
+      document.getElementById('tabVpn').classList.toggle('active', s.mode === 'vpn');
+      document.getElementById('tabWhite').classList.toggle('active', s.mode === 'white');
+      document.getElementById('ruDirectRow').style.display = s.mode === 'vpn' ? 'flex' : 'none';
+      document.getElementById('ruDirect').checked = !!s.ru_direct;
+
+      const sel = document.getElementById('countrySelect');
+      const opts = [...state.countries];
+      if (s.country.startsWith('other:')) {
+        opts.push({ id: s.country, label: '🌐 ' + s.country.split(':')[1] });
+      }
+      const curOpts = [...sel.options].map(o => o.value).join('|');
+      const newOpts = opts.map(o => o.id).join('|');
+      if (curOpts !== newOpts) {
+        sel.innerHTML = opts.map(o => `<option value="${o.id}">${o.label}</option>`).join('');
+      }
+      sel.value = s.country.startsWith('other:') ? 'other' : s.country;
+
+      const otherWrap = document.getElementById('otherWrap');
+      if (s.country === 'other' || s.country.startsWith('other:')) {
+        otherWrap.style.display = 'block';
+        const os = document.getElementById('otherSelect');
+        if (state.other_countries && state.other_countries.length) {
+          os.innerHTML = '<option value="">Выберите страну...</option>' +
+            state.other_countries.map(c => `<option value="${c}">${c}</option>`).join('');
+          if (s.country.startsWith('other:')) os.value = s.country.split(':')[1];
+        }
+      } else {
+        otherWrap.style.display = 'none';
+      }
+
+      document.getElementById('refreshBtn').disabled = state.checking;
+
+      const list = document.getElementById('serverList');
+      const servers = st.servers || [];
+      if (!servers.length) {
+        list.innerHTML = `<p class="muted">${state.checking ? '<span class="spinner"></span> Идёт проверка ключей...' : 'Рабочих серверов пока нет. Нажмите «Проверить ключи сейчас».'}</p>`;
+      } else {
+        let html = `<div class="server ${!s.server_key ? 'selected' : ''}">
+          <div class="srv-info"><div class="srv-title">⚡ Автоматический выбор (leastPing)</div>
+          <div class="srv-sub">Автоматически держит самый быстрый живой сервер и переключается при сбое</div></div>
+          ${!s.server_key ? '<button class="btn small primary" disabled>Активно</button>' : '<button class="btn small" onclick="selectServer(null)">Выбрать</button>'}
+        </div>`;
+        html += servers.map((sv, i) => {
+          const tag = `node-${String(i + 1).padStart(3, '0')}`;
+          const isActive = state.active_tag === tag;
+          const isSelected = s.server_key === sv.key;
+          const pingCls = sv.latency_ms > 800 ? 'ping slow' : 'ping';
+          return `<div class="server ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}">
+            <div class="srv-info">
+              <div class="srv-title">${i + 1}. ${sv.flag || '🌍'} ${sv.country || 'Server'} <span class="tag">${transportOf(sv)}</span>${isActive ? '<span class="tag" style="color:var(--green)">● активен</span>' : ''}</div>
+              <div class="srv-sub">${sv.host}:${sv.port}${sv.exit_ip ? ' · выход ' + sv.exit_ip : ''}</div>
+            </div>
+            <span class="${pingCls}">${sv.latency_ms} мс</span>
+            ${isSelected ? '<button class="btn small primary" disabled>Выбран</button>' : `<button class="btn small" onclick="selectServer(${i})">Выбрать</button>`}
+          </div>`;
+        }).join('');
+        list.innerHTML = html;
+      }
+
+      const c = state.conn;
+      document.getElementById('ssQr').src = c.ss_qr;
+      document.getElementById('ssUrl').textContent = c.ss_url;
+      document.getElementById('panelUrl').textContent = c.panel_url;
+      document.getElementById('proxyHost').textContent = s.lan_ip;
+      document.getElementById('proxyPortHttp').textContent = s.ports.http;
+      document.getElementById('proxyPortSocks').textContent = s.ports.socks + ' (с UDP)';
+      document.getElementById('proxyUser').textContent = s.proxy_user;
+      document.getElementById('proxyPass').textContent = s.proxy_pass;
+      document.getElementById('autostart').checked = !!s.autostart;
+    }
+
+    async function post(url, body) {
+      if (busy) return;
+      busy = true;
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        const d = await r.json();
+        if (!d.ok) toast('Ошибка: ' + (d.error || d.message || r.status));
+        else if (d.rechecking) toast('Запущена проверка ключей...');
+        await loadStatus();
+      } catch (e) {
+        toast('Ошибка связи с сервером');
+      } finally {
+        busy = false;
+      }
+    }
+
+    function setMode(mode) {
+      if (state && state.settings.mode !== mode) post('/api/settings', { mode, country: 'auto', server_key: null });
+    }
+    function setCountry(country) {
+      if (country === 'other' && state.other_countries && state.other_countries.length) {
+        post('/api/settings', { country: 'other:' + state.other_countries[0], server_key: null });
+      } else {
+        post('/api/settings', { country, server_key: null });
+      }
+    }
+    function setOtherCountry(c) {
+      if (c) post('/api/settings', { country: 'other:' + c, server_key: null });
+    }
+    function toggleRuDirect(v) { post('/api/settings', { ru_direct: v }); }
+    function selectServer(idx) {
+      const key = idx === null ? null : state.state.servers[idx].key;
+      toast('Переключение сервера...');
+      post('/api/settings', { server_key: key });
+    }
+    function refreshNow() {
+      toast('Запущена проверка ключей...');
+      post('/api/refresh');
+    }
+    function toggleAutostart(v) { post('/api/autostart', { enable: v }); }
+    function showConnTab(which) {
+      document.getElementById('connApp').style.display = which === 'app' ? 'block' : 'none';
+      document.getElementById('connProxy').style.display = which === 'proxy' ? 'block' : 'none';
+      document.getElementById('tabApp').classList.toggle('active', which === 'app');
+      document.getElementById('tabProxy').classList.toggle('active', which === 'proxy');
+    }
+
+    loadStatus();
+    setInterval(loadStatus, 3000);
+  </script>
+</body>
+</html>
